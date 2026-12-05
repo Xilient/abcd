@@ -1,68 +1,47 @@
-import Image from "next/image";
+import Link from "next/link";
 import styles from "./page.module.css";
 
 export default function Home() {
   return (
     <div className={styles.page}>
+      <header className={styles.header}>
+        <nav className={styles.nav} aria-label="เมนูหลัก" data-testid="navbar">
+          <Link href="/" className={styles.brand}>
+            ระบบลงทะเบียนกิจกรรม
+          </Link>
+          <ul className={styles.navLinks}>
+            <li>
+              <a href="#events">รายการกิจกรรม</a>
+            </li>
+          </ul>
+        </nav>
+      </header>
+
       <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
+        <section className={styles.hero}>
+          <h1>ระบบลงทะเบียนกิจกรรมที่มีที่นั่งจำกัด</h1>
           <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
+            ลงทะเบียนเข้าร่วม workshop และการบรรยายพิเศษได้ในที่เดียว
+            หากที่นั่งเต็มจะได้เข้าคิวสำรอง และเมื่อมีผู้ยกเลิก
+            ผู้ที่อยู่ในคิวสำรองลำดับแรกจะได้ที่นั่งแทนโดยอัตโนมัติ
           </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
+          <a href="#events" className={styles.cta} data-testid="cta-button">
+            ดูรายการกิจกรรม
           </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        </section>
+
+        <section
+          id="events"
+          className={styles.feature}
+          aria-labelledby="events-heading"
+        >
+          <h2 id="events-heading">รายการกิจกรรม</h2>
+          {/* Placeholder: replaced by the event list (docs/features/01-events) */}
+          <div className={styles.placeholder}>
+            <p>ยังไม่มีกิจกรรมให้แสดง</p>
+            <p>ส่วนนี้จะแสดงชื่อกิจกรรม เวลาเริ่ม และจำนวนที่นั่งคงเหลือ</p>
+          </div>
+        </section>
       </main>
     </div>
   );
