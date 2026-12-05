@@ -1,3 +1,28 @@
+# AGENTS.md
+
+## Project
+[1 บรรทัด: ระบบนี้ทำอะไร ให้ใคร] — รายละเอียดดู PROJECT.md
+
+## Commands
+- install: `npm ci`
+- dev: `npm run dev`
+- lint: `npm run lint`
+- build: `npm run build`
+
+## Conventions
+- ภาษา: TypeScript strict
+- ทำงานบน branch แยก แล้วเปิด PR เข้า `main`
+- ข้อความ commit ตาม Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`)
+
+## Rules
+- ต้องรัน lint และ test ให้ผ่านก่อนเสนอการแก้ไข
+- หาก test ไม่ผ่าน ให้แก้ code ห้ามแก้หรือลบ test เพื่อให้ผ่าน
+- ห้ามใส่ค่าที่เป็นความลับลงในไฟล์ใด ๆ ให้ใช้ environment variable
+- หากการแก้ไขมีขนาดเกินประมาณ 200 บรรทัด ให้หยุดและสอบถามก่อน
+
+## Known mistakes
+- (เพิ่มเมื่อ AI ทำผิดเรื่องเดิมซ้ำ 2 ครั้ง)
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
