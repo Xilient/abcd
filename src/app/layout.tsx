@@ -10,7 +10,7 @@ const geistSans = Geist({
 export const metadata: Metadata = {
   title: "ระบบลงทะเบียนกิจกรรมที่มีที่นั่งจำกัด",
   description:
-    "ลงทะเบียนเข้าร่วม workshop และการบรรยายพิเศษที่มีที่นั่งจำกัด! พร้อมคิวสำรองอัตโนมัติ",
+    "ลงทะเบียนเข้าร่วม workshop และการบรรยายพิเศษที่มีที่นั่งจำกัด พร้อมคิวสำรองอัตโนมัติ",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
