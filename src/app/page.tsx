@@ -1,6 +1,8 @@
 import Link from "next/link";
 import styles from "./page.module.css";
 
+const n: number = "a";
+
 export default function Home() {
   return (
     <div className={styles.page}>
