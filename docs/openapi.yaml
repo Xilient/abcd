@@ -25,7 +25,7 @@ paths:
       operationId: listEvents
       summary: รายการกิจกรรม
       description: เรียกได้ทุก role การแสดงกิจกรรมที่เริ่มแล้วและการแบ่งหน้ายังไม่กำหนด (Q10)
-      responses:
+      respones:
         '200':
           description: ทุกกิจกรรม เรียงตาม starts_at จากใกล้ไปไกล
           content:
