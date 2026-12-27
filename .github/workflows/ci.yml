@@ -15,3 +15,4 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - run: npx --yes @redocly/cli@2 lint docs/openapi.yaml
