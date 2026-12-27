@@ -1,0 +1,384 @@
+openapi: 3.1.0
+info:
+  title: ระบบลงทะเบียนกิจกรรมที่มีที่นั่งจำกัด
+  version: 0.1.0
+  description: |
+    API ของ 01-events และ 02-register รายละเอียดอยู่ใน `docs/features/<tag>/spec.md`
+
+    - ระบุผู้ใช้และ role จาก session เท่านั้น ไม่มี endpoint ใดรับ user id จาก browser
+    - ตรวจ error ตามลำดับ 401 → 403 → error เฉพาะของ endpoint
+    - Rn คือกฎใน PROJECT.md และ Qn คือคำถามในหัวข้อ 7 ของ spec ตาม tag ของ endpoint
+servers:
+  - url: /
+security:
+  - session: []
+tags:
+  - name: 01-events
+    description: สร้างและแสดงกิจกรรม
+  - name: 02-register
+    description: ลงทะเบียน
+
+paths:
+  /api/events:
+    get:
+      tags: [01-events]
+      operationId: listEvents
+      summary: รายการกิจกรรม
+      description: เรียกได้ทุก role การแสดงกิจกรรมที่เริ่มแล้วและการแบ่งหน้ายังไม่กำหนด (Q10)
+      responses:
+        '200':
+          description: ทุกกิจกรรม เรียงตาม starts_at จากใกล้ไปไกล
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [01-events]
+      operationId: createEvent
+      summary: สร้างกิจกรรม
+      description: เฉพาะ ORGANIZER ซึ่งเป็นเจ้าของกิจกรรมที่สร้าง
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '201':
+          description: กิจกรรมที่สร้าง โดย seats_remaining เท่ากับ capacity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '400':
+          description: ข้อมูลไม่ถูกต้อง ถ้าผิดหลายข้อ ตอบเฉพาะข้อแรกตามลำดับ body → title → starts_at → capacity
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                INVALID_BODY:
+                  summary: body อ่านเป็น JSON object ไม่ได้
+                  value: { code: INVALID_BODY, message: รูปแบบข้อมูลไม่ถูกต้อง }
+                INVALID_TITLE:
+                  summary: ไม่มี title, ไม่ใช่ string หรือว่าง
+                  value: { code: INVALID_TITLE, message: กรุณาระบุชื่อกิจกรรม }
+                INVALID_STARTS_AT:
+                  summary: ไม่มี starts_at, ไม่ใช่ ISO 8601 หรือไม่ระบุ timezone
+                  value: { code: INVALID_STARTS_AT, message: เวลาเริ่มต้องเป็น ISO 8601 ที่ระบุ timezone }
+                INVALID_CAPACITY:
+                  summary: ไม่มี capacity, ไม่ใช่จำนวนเต็ม หรือติดลบ
+                  value: { code: INVALID_CAPACITY, message: จำนวนที่นั่งต้องเป็นจำนวนเต็มที่ไม่ติดลบ }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [01-events]
+      operationId: getEvent
+      summary: รายละเอียดกิจกรรม
+      description: เรียกได้ทุก role
+      responses:
+        '200':
+          description: กิจกรรมตาม eventId
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/EventNotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/events/{eventId}/seats:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [01-events]
+      operationId: getEventSeats
+      summary: ผังที่นั่ง (ขึ้นกับ Q1)
+      description: เรียกได้ทุก role ถ้า Q1 ตัดสินว่าไม่ทำผังที่นั่ง ให้ตัด endpoint นี้และ SeatMap ออก
+      responses:
+        '200':
+          description: ที่นั่งทั้งหมดและที่นั่งของผู้เรียก โดยไม่บอกผู้เข้าร่วมว่าผู้อื่นนั่งที่ใด
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeatMap' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/EventNotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/events/{eventId}/registrations:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      tags: [02-register]
+      operationId: createRegistration
+      summary: ลงทะเบียน
+      description: |
+        เฉพาะ ATTENDEE และลงทะเบียนให้ตนเองเท่านั้น ไม่มี request body ถ้าส่งมา server ไม่ใช้ค่าใดในนั้น
+
+        ที่นั่งว่างได้ CONFIRMED ที่นั่งเต็มได้ WAITLISTED (R1) เว้นแต่คิวสำรองปิดแล้ว
+        คือเหลือเวลาไม่ถึง 24 ชั่วโมงก่อนเริ่ม ซึ่งได้ 409 WAITLIST_CLOSED (Q12)
+      responses:
+        '201':
+          description: รายการลงทะเบียนที่สร้าง
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EventNotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409':
+          description: ผิดกฎการลงทะเบียน ตรวจหลัง 404 ส่วนลำดับเมื่อเข้าหลายข้อพร้อมกันยังไม่กำหนด (Q6)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                REGISTRATION_CLOSED:
+                  summary: กิจกรรมเริ่มแล้ว (R4)
+                  value: { code: REGISTRATION_CLOSED, message: กิจกรรมนี้เริ่มแล้ว }
+                WAITLIST_CLOSED:
+                  summary: ที่นั่งเต็มและคิวสำรองปิดแล้ว (Q12)
+                  value: { code: WAITLIST_CLOSED, message: ที่นั่งเต็มและคิวสำรองปิดแล้ว }
+                ALREADY_REGISTERED:
+                  summary: มีรายการ active ของกิจกรรมนี้อยู่แล้ว (R3)
+                  value: { code: ALREADY_REGISTERED, message: คุณลงทะเบียนกิจกรรมนี้แล้ว }
+                REGISTRATION_LIMIT_REACHED:
+                  summary: มีรายการ active ของกิจกรรมที่ยังไม่เริ่มครบ 3 แล้ว (R5)
+                  value: { code: REGISTRATION_LIMIT_REACHED, message: คุณลงทะเบียนครบ 3 กิจกรรมแล้ว }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/events/{eventId}/registrations/me:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [02-register]
+      operationId: getMyRegistration
+      summary: สถานะของฉันในกิจกรรมนี้
+      description: เฉพาะ ATTENDEE กรณี WAITLISTED ของกิจกรรมที่เริ่มแล้วจะได้ 200 หรือ 404 ขึ้นกับ Q4
+      responses:
+        '200':
+          description: รายการ active ของผู้ใช้ในกิจกรรมนี้ ซึ่งมีได้ไม่เกิน 1 รายการ (R3)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Registration' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: ไม่พบกิจกรรม หรือไม่พบรายการของผู้ใช้
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                EVENT_NOT_FOUND:
+                  summary: ไม่มีกิจกรรมตาม eventId หรือ eventId ผิดรูปแบบ
+                  value: { code: EVENT_NOT_FOUND, message: ไม่พบกิจกรรมนี้ }
+                REGISTRATION_NOT_FOUND:
+                  summary: ผู้ใช้ไม่มีรายการ active ในกิจกรรมนี้ (กรณีเคยยกเลิกดู Q7)
+                  value: { code: REGISTRATION_NOT_FOUND, message: คุณไม่มีรายการลงทะเบียนในกิจกรรมนี้ }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/me/registrations:
+    get:
+      tags: [02-register]
+      operationId: listMyRegistrations
+      summary: การลงทะเบียนของฉัน
+      description: |
+        เฉพาะ ATTENDEE ไม่มีรายการ WAITLISTED ของกิจกรรมที่เริ่มแล้ว
+        ส่วนรายการ CONFIRMED ของกิจกรรมที่เริ่มแล้ว (Q3) และรายการ CANCELLED (Q7) จะแสดงหรือไม่ยังไม่กำหนด
+      responses:
+        '200':
+          description: รายการ active ของผู้ใช้ เรียงตาม event.starts_at จากใกล้ไปไกล
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session
+      description: session ที่ server ออกให้ กลไกจริงกำหนดใน 04-access ชื่อ cookie นี้เป็นค่าชั่วคราว
+
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+
+  responses:
+    Unauthenticated:
+      description: ไม่มี session, session หมดอายุ หรือผู้ใช้ใน session ไม่มีในระบบ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: UNAUTHENTICATED, message: กรุณาเข้าสู่ระบบ }
+    Forbidden:
+      description: role ไม่มีสิทธิ์เรียก endpoint นี้
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: FORBIDDEN, message: คุณไม่มีสิทธิ์ทำรายการนี้ }
+    EventNotFound:
+      description: ไม่มีกิจกรรมตาม eventId หรือ eventId ผิดรูปแบบ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: EVENT_NOT_FOUND, message: ไม่พบกิจกรรมนี้ }
+    MethodNotAllowed:
+      description: ใช้ method ที่ path นี้ไม่มี
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: METHOD_NOT_ALLOWED, message: ไม่รองรับ method นี้ }
+    InternalError:
+      description: ข้อผิดพลาดที่ไม่คาดไว้ โดยไม่ส่งรายละเอียดภายในกลับไป
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: INTERNAL_ERROR, message: เกิดข้อผิดพลาด กรุณาลองใหม่ }
+
+  schemas:
+    Error:
+      type: object
+      description: รูปแบบ error เดียวของทั้งระบบ client ตัดสินใจจาก code ส่วน message ใช้แสดงผล
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - METHOD_NOT_ALLOWED
+            - INTERNAL_ERROR
+            - INVALID_BODY
+            - INVALID_TITLE
+            - INVALID_STARTS_AT
+            - INVALID_CAPACITY
+            - EVENT_NOT_FOUND
+            - REGISTRATION_NOT_FOUND
+            - REGISTRATION_CLOSED
+            - WAITLIST_CLOSED
+            - ALREADY_REGISTERED
+            - REGISTRATION_LIMIT_REACHED
+        message: { type: string, description: ข้อความในไฟล์นี้เป็นเพียงตัวอย่าง }
+
+    Id:
+      type: string
+      description: ชนิดจริงรอ ADR-001 (01-events Q13)
+
+    UtcDateTime:
+      type: string
+      format: date-time
+      pattern: Z$
+      description: ISO 8601 แบบ UTC รูปแบบ Z
+      examples: ['2027-01-15T02:00:00Z']
+
+    EventInput:
+      type: object
+      description: field อื่นใน body เช่น id, organizer_id, seats_remaining ไม่ถูกใช้
+      required: [title, starts_at, capacity]
+      properties:
+        title:
+          type: string
+          pattern: \S
+          description: ไม่ว่างหลังตัดช่องว่างหัวท้าย ความยาวสูงสุดยังไม่กำหนด (01-events Q9)
+          examples: [Workshop A]
+        starts_at:
+          type: string
+          format: date-time
+          description: ISO 8601 ที่ระบุ timezone (Z หรือ +07:00) ค่าในอดีตยังไม่กำหนด (01-events Q7)
+          examples: ['2027-01-15T09:00:00+07:00']
+        capacity:
+          type: integer
+          minimum: 0
+          description: ค่า 0 และค่าสูงสุดยังไม่กำหนด (01-events Q8)
+          examples: [30]
+
+    Event:
+      type: object
+      required: [id, title, starts_at, capacity, seats_remaining, organizer_id]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { type: string, examples: [Workshop A] }
+        starts_at: { $ref: '#/components/schemas/UtcDateTime' }
+        capacity: { type: integer, minimum: 0, examples: [30] }
+        seats_remaining:
+          type: integer
+          minimum: 0
+          description: capacity ลบด้วยจำนวนรายการ CONFIRMED ของกิจกรรม ณ เวลาที่ตอบ
+          examples: [18]
+        organizer_id: { $ref: '#/components/schemas/Id' }
+
+    EventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+
+    SeatMap:
+      type: object
+      required: [event_id, seats, my_seat]
+      properties:
+        event_id: { $ref: '#/components/schemas/Id' }
+        seats:
+          type: array
+          description: หนึ่งรายการต่อหนึ่งที่นั่ง หมายเลข 1 ถึง capacity แถวหรือโซน (01-events Q4) และข้อมูลอื่น (01-events Q5) ยังไม่กำหนด
+          items:
+            type: object
+            required: [number]
+            properties:
+              number: { type: integer, minimum: 1 }
+        my_seat:
+          type: [integer, 'null']
+          minimum: 1
+          description: หมายเลขที่นั่งของรายการ CONFIRMED ของผู้เรียก หรือ null ถ้าไม่มี
+          examples: [3]
+
+    Registration:
+      type: object
+      required: [id, event_id, status, waitlist_position, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        event_id: { $ref: '#/components/schemas/Id' }
+        status: { type: string, enum: [CONFIRMED, WAITLISTED], examples: [WAITLISTED] }
+        waitlist_position:
+          type: [integer, 'null']
+          minimum: 1
+          description: ลำดับในคิวสำรองตาม created_at (ถ้าเท่ากันดู 02-register Q11) หรือ null เมื่อ CONFIRMED
+          examples: [2]
+        created_at: { $ref: '#/components/schemas/UtcDateTime' }
+
+    RegistrationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Registration'
+              - type: object
+                required: [event]
+                properties:
+                  event:
+                    type: object
+                    required: [id, title, starts_at]
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      title: { type: string, examples: [Workshop A] }
+                      starts_at: { $ref: '#/components/schemas/UtcDateTime' }
