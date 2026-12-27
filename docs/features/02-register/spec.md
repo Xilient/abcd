@@ -112,7 +112,7 @@ spec นี้จึงเขียนไว้ทั้งสองส่วน
 
 - `status` เป็น `CONFIRMED` หรือ `WAITLISTED`
 - `waitlist_position` = 1 + จำนวนรายการ `WAITLISTED` ของกิจกรรมเดียวกันที่ `created_at` มาก่อน และเป็น `null` เมื่อ `CONFIRMED` (ถ้า `created_at` เท่ากันดู Q11)
-- ชนิดของ `id` และ `event_id` รอ ADR-001 (01-events Q13)
+- `id` และ `event_id` เป็น UUID และส่งเป็น string ([ADR-001](../../adr/ADR-001-data-storage.md))
 
 ### 4.1 `POST /api/events/{eventId}/registrations` — ลงทะเบียน
 

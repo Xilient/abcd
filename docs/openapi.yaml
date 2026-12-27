@@ -277,7 +277,8 @@ components:
 
     Id:
       type: string
-      description: ชนิดจริงรอ ADR-001 (01-events Q13)
+      format: uuid
+      description: UUID ตาม ADR-001
 
     UtcDateTime:
       type: string
